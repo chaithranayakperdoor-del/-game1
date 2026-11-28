@@ -1,0 +1,2068 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Land Fill Challenge — 3D Helicopter Game</title>
+    <!-- Google Fonts for Crisp Arcade UI -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- Three.js r128 CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        /* =========================================
+           ROOT VARIABLES & BASE STYLES
+           ========================================= */
+        :root {
+            --bg-deep: #0b192c;
+            --bg-panel: rgba(13, 30, 50, 0.88);
+            --border-glow: rgba(96, 165, 250, 0.3);
+            --accent-emerald: #10b981;
+            --accent-amber: #f59e0b;
+            --accent-sky: #38bdf8;
+            --accent-red: #ef4444;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            width: 100%;
+            min-height: 100vh;
+            background: radial-gradient(circle at 50% 0%, #1e3a5f 0%, var(--bg-deep) 78%);
+            color: var(--text-main);
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 10px;
+            overflow-x: hidden;
+        }
+
+        /* =========================================
+           GAME SHELL & HUD
+           ========================================= */
+        .game-shell {
+            width: 100%;
+            max-width: 920px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .hud-header {
+            width: 100%;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 16px;
+            background: var(--bg-panel);
+            border: 1px solid var(--border-glow);
+            border-radius: 16px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 26px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .brand-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 11px;
+            background: linear-gradient(135deg, #ff4d6d, #f59e0b, #10b981);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 12px rgba(245, 158, 11, 0.4);
+            flex-shrink: 0;
+        }
+
+        .brand h1 {
+            font-family: 'Fredoka', sans-serif;
+            font-size: clamp(1.02rem, 2.8vw, 1.38rem);
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            background: linear-gradient(90deg, #ffffff 0%, #fde047 45%, #38bdf8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .hud-stats {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .stat-box {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            min-width: 58px;
+        }
+
+        .stat-label {
+            font-size: 0.62rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--text-muted);
+        }
+
+        .stat-value {
+            font-family: 'Fredoka', sans-serif;
+            font-size: clamp(0.95rem, 2.4vw, 1.18rem);
+            font-weight: 700;
+            color: #ffffff;
+        }
+
+        .stat-value.sky { color: #38bdf8; }
+        .stat-value.amber { color: #fbbf24; }
+        .stat-value.emerald { color: #34d399; }
+
+        /* Dual Progress Bars: Land Fill & Material Supply */
+        .gauges-row {
+            width: 100%;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .gauge-card {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 14px;
+            background: rgba(13, 30, 50, 0.82);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            border-radius: 12px;
+        }
+
+        .gauge-label {
+            font-family: 'Fredoka', sans-serif;
+            font-size: 0.74rem;
+            letter-spacing: 0.4px;
+            color: #e2e8f0;
+            white-space: nowrap;
+        }
+
+        .gauge-track {
+            flex: 1;
+            height: 11px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 999px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+        }
+
+        .gauge-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: 999px;
+            transition: width 0.12s ease-out;
+        }
+
+        .gauge-fill.land {
+            background: linear-gradient(90deg, #f59e0b 0%, #84cc16 55%, #10b981 100%);
+            box-shadow: 0 0 10px rgba(16, 185, 129, 0.5);
+        }
+
+        .gauge-fill.material {
+            width: 100%;
+            background: linear-gradient(90deg, #ea580c 0%, #f59e0b 55%, #fde047 100%);
+            box-shadow: 0 0 10px rgba(245, 158, 11, 0.5);
+        }
+
+        .gauge-fill.material.low {
+            background: linear-gradient(90deg, #dc2626 0%, #ef4444 100%);
+            box-shadow: 0 0 12px rgba(239, 68, 68, 0.75);
+        }
+
+        .gauge-val {
+            font-family: 'Fredoka', sans-serif;
+            font-size: 0.84rem;
+            font-weight: 700;
+            min-width: 42px;
+            text-align: right;
+        }
+
+        .gauge-val.land { color: #34d399; }
+        .gauge-val.material { color: #fbbf24; }
+        .gauge-val.material.low { color: #f87171; }
+
+        /* =========================================
+           3D VIEWPORT STAGE
+           ========================================= */
+        .canvas-stage {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16 / 10;
+            max-height: 58vh;
+            border-radius: 18px;
+            overflow: hidden;
+            border: 2px solid rgba(96, 165, 250, 0.36);
+            background: linear-gradient(180deg, #38bdf8 0%, #bae6fd 100%);
+            box-shadow: 0 16px 42px rgba(0, 0, 0, 0.5);
+            touch-action: none;
+            cursor: grab;
+        }
+
+        .canvas-stage:active {
+            cursor: grabbing;
+        }
+
+        .canvas-stage canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .cam-hint {
+            position: absolute;
+            top: 10px;
+            right: 12px;
+            font-size: 0.68rem;
+            font-weight: 600;
+            color: rgba(255, 255, 255, 0.9);
+            background: rgba(11, 25, 44, 0.58);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            padding: 4px 10px;
+            border-radius: 999px;
+            pointer-events: none;
+            backdrop-filter: blur(4px);
+            z-index: 4;
+        }
+
+        /* =========================================
+           OVERLAYS (START / PAUSE / WIN / FAIL)
+           ========================================= */
+        .overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(8, 20, 36, 0.84);
+            backdrop-filter: blur(7px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 20px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease;
+            z-index: 10;
+        }
+
+        .overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .overlay-badge {
+            font-family: 'Fredoka', sans-serif;
+            font-size: 0.74rem;
+            letter-spacing: 1.4px;
+            text-transform: uppercase;
+            color: #fbbf24;
+            background: rgba(245, 158, 11, 0.16);
+            border: 1px solid rgba(251, 191, 36, 0.45);
+            padding: 4px 14px;
+            border-radius: 999px;
+            margin-bottom: 8px;
+        }
+
+        .overlay h2 {
+            font-family: 'Fredoka', sans-serif;
+            font-size: clamp(1.5rem, 5vw, 2.35rem);
+            font-weight: 700;
+            margin-bottom: 8px;
+            background: linear-gradient(135deg, #ffffff 0%, #fde047 50%, #38bdf8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .overlay p {
+            max-width: 490px;
+            font-size: clamp(0.82rem, 2.2vw, 0.94rem);
+            line-height: 1.5;
+            color: #cbd5e1;
+            margin-bottom: 14px;
+        }
+
+        .instr-chips {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 16px;
+            max-width: 540px;
+        }
+
+        .instr-chip {
+            font-size: 0.74rem;
+            font-weight: 600;
+            color: #e2e8f0;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            padding: 5px 11px;
+            border-radius: 999px;
+        }
+
+        .overlay-summary {
+            display: none;
+            gap: 20px;
+            margin-bottom: 16px;
+            padding: 12px 22px;
+            background: rgba(15, 35, 58, 0.85);
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            border-radius: 14px;
+        }
+
+        .overlay-summary .stat-box {
+            align-items: center;
+        }
+
+        /* =========================================
+           BUTTONS & TOUCH CONTROLS (OUTSIDE CANVAS)
+           ========================================= */
+        .btn {
+            font-family: 'Fredoka', sans-serif;
+            font-size: 0.86rem;
+            font-weight: 700;
+            letter-spacing: 0.6px;
+            text-transform: uppercase;
+            padding: 11px 20px;
+            border-radius: 13px;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            color: #ffffff;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: transform 0.12s ease, box-shadow 0.2s ease, filter 0.2s ease;
+        }
+
+        .btn:active {
+            transform: translateY(2px) scale(0.98);
+        }
+
+        .btn-primary {
+            padding: 13px 28px;
+            font-size: 0.96rem;
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            box-shadow: 0 5px 0 #065f46, 0 8px 22px rgba(16, 185, 129, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+        }
+
+        .btn-primary:hover {
+            filter: brightness(1.08);
+            transform: translateY(-1px);
+        }
+
+        .btn-primary:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #065f46;
+        }
+
+        .controls-panel {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .dpad-group {
+            display: grid;
+            grid-template-columns: repeat(3, 52px);
+            grid-template-rows: repeat(2, 46px);
+            gap: 6px;
+            align-items: center;
+            justify-items: center;
+        }
+
+        .dpad-btn {
+            width: 52px;
+            height: 46px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            background: linear-gradient(180deg, rgba(30, 58, 86, 0.95), rgba(15, 35, 56, 0.98));
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #07131f, 0 6px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+            touch-action: manipulation;
+            transition: transform 0.08s ease, box-shadow 0.08s ease;
+        }
+
+        .dpad-btn:active,
+        .dpad-btn.pressed {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #07131f, 0 0 14px rgba(56, 189, 248, 0.45);
+            border-color: var(--accent-sky);
+        }
+
+        .dpad-up { grid-column: 2; grid-row: 1; }
+        .dpad-left { grid-column: 1; grid-row: 2; }
+        .dpad-down { grid-column: 2; grid-row: 2; }
+        .dpad-right { grid-column: 3; grid-row: 2; }
+
+        .drop-btn {
+            flex: 1;
+            min-width: 155px;
+            max-width: 240px;
+            height: 62px;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1rem;
+            font-weight: 700;
+            letter-spacing: 0.8px;
+            border-radius: 16px;
+            border: 1px solid rgba(254, 243, 199, 0.35);
+            color: #ffffff;
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            box-shadow: 0 5px 0 #92400e, 0 8px 20px rgba(245, 158, 11, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            cursor: pointer;
+            touch-action: manipulation;
+            transition: transform 0.08s ease, box-shadow 0.08s ease;
+        }
+
+        .drop-btn:active,
+        .drop-btn.pressed {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 #92400e, 0 0 22px rgba(251, 191, 36, 0.72);
+            filter: brightness(1.1);
+        }
+
+        .utility-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .btn-util {
+            padding: 10px 13px;
+            font-size: 0.76rem;
+            background: linear-gradient(180deg, rgba(30, 58, 86, 0.9), rgba(15, 35, 56, 0.96));
+            box-shadow: 0 3px 0 #07131f, 0 5px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .btn-util:hover {
+            border-color: rgba(56, 189, 248, 0.55);
+        }
+
+        .controls-hint {
+            font-size: 0.74rem;
+            color: var(--text-muted);
+            text-align: center;
+        }
+
+        .controls-hint kbd {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 5px;
+            padding: 1px 6px;
+            font-family: 'Inter', monospace;
+            font-size: 0.7rem;
+            color: #e2e8f0;
+        }
+
+        @media (max-width: 700px) {
+            body { padding: 6px; }
+            .hud-header { padding: 8px 12px; justify-content: center; }
+            .hud-stats { width: 100%; justify-content: space-around; gap: 8px; }
+            .stat-box { align-items: center; min-width: auto; }
+            .gauges-row { grid-template-columns: 1fr; gap: 6px; }
+            .canvas-stage { max-height: 44vh; aspect-ratio: 4 / 3; }
+            .controls-panel { justify-content: center; gap: 10px; }
+            .utility-group { width: 100%; justify-content: center; }
+            .btn-util { flex: 1; }
+            .controls-hint, .cam-hint { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-shell">
+        <!-- TOP HUD HEADER -->
+        <header class="hud-header">
+            <div class="brand">
+                <div class="brand-icon" aria-hidden="true">
+                    <!-- Inline SVG 3D Cube Icon -->
+                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                        <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                        <line x1="12" y1="22.08" x2="12" y2="12"></line>
+                    </svg>
+                </div>
+                <h1>LAND FILL CHALLENGE</h1>
+            </div>
+
+            <div class="hud-stats">
+                <div class="stat-box">
+                    <span class="stat-label">Score</span>
+                    <span class="stat-value sky" id="hudScore">0</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">Level</span>
+                    <span class="stat-value amber" id="hudLevel">1 / 5</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-label">Tiles Left</span>
+                    <span class="stat-value emerald" id="hudTilesLeft">0</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- LAND FILL & MATERIAL SUPPLY PROGRESS BARS -->
+        <div class="gauges-row">
+            <div class="gauge-card">
+                <span class="gauge-label">LAND FILLED</span>
+                <div class="gauge-track">
+                    <div class="gauge-fill land" id="landBar"></div>
+                </div>
+                <span class="gauge-val land" id="landPct">0%</span>
+            </div>
+
+            <div class="gauge-card">
+                <span class="gauge-label">FILL MATERIAL</span>
+                <div class="gauge-track">
+                    <div class="gauge-fill material" id="materialBar"></div>
+                </div>
+                <span class="gauge-val material" id="materialPct">100%</span>
+            </div>
+        </div>
+
+        <!-- 3D GAMEPLAY VIEWPORT -->
+        <div class="canvas-stage" id="canvasStage">
+            <div class="cam-hint">Drag to Orbit Camera</div>
+
+            <!-- START / PAUSE / LEVEL COMPLETE / FAIL / VICTORY OVERLAY -->
+            <div class="overlay active" id="gameOverlay">
+                <span class="overlay-badge" id="overlayBadge">3D FLOATING ISLAND RESTORATION</span>
+                <h2 id="overlayTitle">LAND FILL CHALLENGE</h2>
+                <p id="overlayDesc">
+                    Pilot your colorful 3D rescue chopper over the floating island! Drop soil into every glowing empty pit, collect sparkling bonus gems, and dodge the moving spikes and thorns!
+                </p>
+
+                <div class="instr-chips" id="overlayChips">
+                    <span class="instr-chip">🚁 Move: WASD / Arrows</span>
+                    <span class="instr-chip">🪨 Drop Fill: Spacebar</span>
+                    <span class="instr-chip">🌵 Dodge Moving Spikes &amp; Thorns</span>
+                    <span class="instr-chip">💎 Grab Gems for +Material</span>
+                </div>
+
+                <div class="overlay-summary" id="overlaySummary">
+                    <div class="stat-box">
+                        <span class="stat-label">Score</span>
+                        <span class="stat-value sky" id="sumScore">0</span>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-label">Land Filled</span>
+                        <span class="stat-value emerald" id="sumLand">0%</span>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-label">Material Left</span>
+                        <span class="stat-value amber" id="sumMat">0%</span>
+                    </div>
+                </div>
+
+                <button class="btn btn-primary" id="overlayActionBtn">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                    <span id="overlayActionText">START CHALLENGE</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- EXTERNAL CONTROLS PANEL (TOUCH D-PAD + DROP FILL + UTILITIES) -->
+        <div class="controls-panel">
+            <div class="dpad-group" aria-label="Helicopter Movement Controls">
+                <button class="dpad-btn dpad-up" id="btnUp" aria-label="Move Forward">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>
+                </button>
+                <button class="dpad-btn dpad-left" id="btnLeft" aria-label="Move Left">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                </button>
+                <button class="dpad-btn dpad-down" id="btnDown" aria-label="Move Backward">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </button>
+                <button class="dpad-btn dpad-right" id="btnRight" aria-label="Move Right">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </button>
+            </div>
+
+            <button class="drop-btn" id="btnDrop" aria-label="Drop Filling Material">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 3v12"></path>
+                    <polyline points="8 11 12 15 16 11"></polyline>
+                    <path d="M4 19h16"></path>
+                </svg>
+                <span>DROP FILL</span>
+            </button>
+
+            <div class="utility-group">
+                <button class="btn btn-util" id="btnPause" title="Pause / Resume (P)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                        <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+                        <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+                    </svg>
+                    <span id="pauseText">Pause</span>
+                </button>
+
+                <button class="btn btn-util" id="btnRestart" title="Restart Current Level (R)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                        <path d="M3 3v5h5"></path>
+                    </svg>
+                    <span>Restart</span>
+                </button>
+
+                <button class="btn btn-util" id="btnResetCam" title="Reset Camera Angle">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                        <circle cx="12" cy="13" r="4"></circle>
+                    </svg>
+                    <span>View</span>
+                </button>
+
+                <button class="btn btn-util" id="btnSound" title="Toggle Sound">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                    </svg>
+                    <span id="soundText">ON</span>
+                </button>
+            </div>
+        </div>
+
+        <p class="controls-hint">
+            Move: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> &bull; Fill Land: <kbd>Space</kbd> &bull; Pause: <kbd>P</kbd> &bull; Restart Level: <kbd>R</kbd>
+        </p>
+    </div>
+
+    <script>
+        /* =========================================================================
+           LAND FILL CHALLENGE — COMPLETE 3D GAME ENGINE (Three.js r128)
+           - Floating rectangular 3D island with clearly marked empty/damaged tiles
+           - Moving Spike & Thorn Cluster obstacles ONLY (patrolling & orbiting)
+           - Colorful features: Giant 3D Rainbow, Blooming Wildflowers, Collectible
+             Bonus Gems, Vibrant Helicopter Livery, Sparkle Trail & Rainbow Confetti
+           - 5 Progressive Levels, Limited Material Supply, Score, Crash/Retry Loop
+           - Mouse-drag 3D camera orbit + Keyboard & Mobile Touch controls
+           ========================================================================= */
+        (function () {
+            'use strict';
+
+            // =========================================
+            // 1. CONSTANTS & LEVEL DEFINITIONS
+            // =========================================
+            const TILE_SIZE = 2.0;
+            const HELI_ALTITUDE = 2.65;
+            const FILL_PER_TILE = 10;
+
+            /*
+              Legend for Level Maps (Rectangular Floating Island Grid):
+              '.' = Healthy Grass Land (with colorful wildflowers)
+              'E' = Empty / Damaged Land (MUST FILL)
+              'O' = Orbiting Moving Thorn Cluster (Moving Hazard)
+              'G' = Collectible Bonus Gem (+100 Score & +8 Fill Material)
+              'P' = Helicopter Spawn Point (Healthy Land)
+            */
+            const LEVELS = [
+                {
+                    name: 'Rainbow Mesa',
+                    materialMargin: 1.55,
+                    movingHazards: [
+                        { axis: 'x', row: 2, minCol: 1.4, maxCol: 8.6, speed: 2.2 },
+                        { axis: 'x', row: 4, minCol: 1.4, maxCol: 8.6, speed: -2.2 }
+                    ],
+                    grid: [
+                        '..........',
+                        '.P..EE..G.',
+                        '....EE....',
+                        '..O....O..',
+                        '....EE....',
+                        '.G..EE....',
+                        '..........'
+                    ]
+                },
+                {
+                    name: 'Blossom Canyons',
+                    materialMargin: 1.45,
+                    movingHazards: [
+                        { axis: 'x', row: 3, minCol: 1.2, maxCol: 8.8, speed: 2.6 },
+                        { axis: 'z', col: 5, minRow: 1.2, maxRow: 5.8, speed: 2.3 }
+                    ],
+                    grid: [
+                        '..........',
+                        '.P.EE.G.E.',
+                        '...EE...E.',
+                        '.O......O.',
+                        '.E...EE...',
+                        '.E.G.EE...',
+                        '..........'
+                    ]
+                },
+                {
+                    name: 'Thorn Ridge',
+                    materialMargin: 1.38,
+                    movingHazards: [
+                        { axis: 'x', row: 1, minCol: 3.0, maxCol: 8.6, speed: 2.7 },
+                        { axis: 'x', row: 3, minCol: 1.2, maxCol: 8.8, speed: -2.9 },
+                        { axis: 'x', row: 5, minCol: 1.2, maxCol: 8.6, speed: 2.5 }
+                    ],
+                    grid: [
+                        '..........',
+                        '.P.E..G.E.',
+                        '..EE.O.EE.',
+                        '..........',
+                        '..EE.O.EE.',
+                        '..E..G..E.',
+                        '..........'
+                    ]
+                },
+                {
+                    name: 'Crystal Bastion',
+                    materialMargin: 1.32,
+                    movingHazards: [
+                        { axis: 'z', col: 3, minRow: 1.1, maxRow: 5.9, speed: 2.8 },
+                        { axis: 'z', col: 6, minRow: 1.1, maxRow: 5.9, speed: -2.8 },
+                        { axis: 'x', row: 3, minCol: 1.2, maxCol: 8.8, speed: 2.6 }
+                    ],
+                    grid: [
+                        '..........',
+                        '.P.E..E.G.',
+                        '.O.E..E...',
+                        '....G.....',
+                        '...E..E.O.',
+                        '.G.E..E...',
+                        '..........'
+                    ]
+                },
+                {
+                    name: 'Prism Citadel',
+                    materialMargin: 1.28,
+                    movingHazards: [
+                        { axis: 'x', row: 2, minCol: 1.1, maxCol: 8.9, speed: 3.1 },
+                        { axis: 'x', row: 4, minCol: 1.1, maxCol: 8.9, speed: -3.1 },
+                        { axis: 'z', col: 4, minRow: 1.1, maxRow: 5.9, speed: 2.7 },
+                        { axis: 'z', col: 7, minRow: 1.1, maxRow: 5.9, speed: -2.7 }
+                    ],
+                    grid: [
+                        '..........',
+                        '.P.EE.G.E.',
+                        '.O......E.',
+                        '.E..G...E.',
+                        '.E......O.',
+                        '.E.G.EE...',
+                        '..........'
+                    ]
+                }
+            ];
+
+            const FLOWER_COLORS = [0xff4d6d, 0xfbbf24, 0xc084fc, 0x38bdf8, 0xfb7185, 0x4ade80];
+            const THORN_PALETTES = [
+                { core: 0x991b1b, spike: 0xff2a55, tip: 0xfde047, ring: 0xff4d6d },
+                { core: 0x581c87, spike: 0xd946ef, tip: 0x38bdf8, ring: 0xe879f9 },
+                { core: 0x9a3412, spike: 0xf97316, tip: 0xfef08a, ring: 0xfb923c }
+            ];
+
+            // =========================================
+            // 2. DOM REFERENCES
+            // =========================================
+            const canvasStage = document.getElementById('canvasStage');
+            const hudScore = document.getElementById('hudScore');
+            const hudLevel = document.getElementById('hudLevel');
+            const hudTilesLeft = document.getElementById('hudTilesLeft');
+            const landBar = document.getElementById('landBar');
+            const landPct = document.getElementById('landPct');
+            const materialBar = document.getElementById('materialBar');
+            const materialPct = document.getElementById('materialPct');
+
+            const overlay = document.getElementById('gameOverlay');
+            const overlayBadge = document.getElementById('overlayBadge');
+            const overlayTitle = document.getElementById('overlayTitle');
+            const overlayDesc = document.getElementById('overlayDesc');
+            const overlayChips = document.getElementById('overlayChips');
+            const overlaySummary = document.getElementById('overlaySummary');
+            const sumScore = document.getElementById('sumScore');
+            const sumLand = document.getElementById('sumLand');
+            const sumMat = document.getElementById('sumMat');
+            const overlayActionBtn = document.getElementById('overlayActionBtn');
+            const overlayActionText = document.getElementById('overlayActionText');
+
+            const btnUp = document.getElementById('btnUp');
+            const btnDown = document.getElementById('btnDown');
+            const btnLeft = document.getElementById('btnLeft');
+            const btnRight = document.getElementById('btnRight');
+            const btnDrop = document.getElementById('btnDrop');
+            const btnPause = document.getElementById('btnPause');
+            const pauseText = document.getElementById('pauseText');
+            const btnRestart = document.getElementById('btnRestart');
+            const btnResetCam = document.getElementById('btnResetCam');
+            const btnSound = document.getElementById('btnSound');
+            const soundText = document.getElementById('soundText');
+
+            // =========================================
+            // 3. WEB AUDIO SYNTHESIZER (Zero External URLs)
+            // =========================================
+            const SoundFX = {
+                ctx: null,
+                enabled: true,
+                lastDropTime: 0,
+
+                init() {
+                    if (this.ctx) return;
+                    try {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        if (AudioCtx) this.ctx = new AudioCtx();
+                    } catch (e) {
+                        this.enabled = false;
+                    }
+                },
+
+                resume() {
+                    if (this.ctx && this.ctx.state === 'suspended') {
+                        this.ctx.resume().catch(() => {});
+                    }
+                },
+
+                playTone(freq, type, duration, vol = 0.12, endFreq = null) {
+                    if (!this.enabled || !this.ctx) return;
+                    try {
+                        const now = this.ctx.currentTime;
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = type;
+                        osc.frequency.setValueAtTime(freq, now);
+                        if (endFreq !== null) {
+                            osc.frequency.exponentialRampToValueAtTime(Math.max(25, endFreq), now + duration);
+                        }
+                        gain.gain.setValueAtTime(vol, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + duration);
+                    } catch (e) {}
+                },
+
+                dropPellet() {
+                    const now = performance.now();
+                    if (now - this.lastDropTime < 85) return;
+                    this.lastDropTime = now;
+                    this.playTone(230 + Math.random() * 50, 'triangle', 0.055, 0.055, 130);
+                },
+
+                tileFilled() {
+                    this.playTone(523.25, 'sine', 0.1, 0.13);
+                    setTimeout(() => this.playTone(659.25, 'sine', 0.11, 0.13), 70);
+                    setTimeout(() => this.playTone(783.99, 'triangle', 0.18, 0.14), 140);
+                },
+
+                gemPickup() {
+                    this.playTone(659.25, 'sine', 0.08, 0.13);
+                    setTimeout(() => this.playTone(880, 'sine', 0.1, 0.13), 55);
+                    setTimeout(() => this.playTone(1174.66, 'triangle', 0.15, 0.13), 110);
+                },
+
+                crash() {
+                    this.playTone(150, 'sawtooth', 0.4, 0.2, 28);
+                    this.playTone(90, 'square', 0.32, 0.14, 22);
+                },
+
+                outOfMaterial() {
+                    this.playTone(300, 'triangle', 0.2, 0.14, 180);
+                    setTimeout(() => this.playTone(190, 'triangle', 0.3, 0.14, 110), 160);
+                },
+
+                levelWin() {
+                    [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => {
+                        setTimeout(() => this.playTone(n, 'triangle', 0.2, 0.14), i * 95);
+                    });
+                }
+            };
+
+            // =========================================
+            // 4. THREE.JS SCENE, CAMERA & LIGHTING
+            // =========================================
+            let scene, camera, renderer;
+            let levelGroup, dynamicGroup;
+            let heliGroup, mainRotor, tailRotor, targetReticle, heliShadow;
+            const clouds = [];
+
+            const camState = {
+                azimuth: 0.34,
+                elevation: 0.88,
+                distance: 23.5,
+                defaultAzimuth: 0.34,
+                defaultElevation: 0.88,
+                defaultDistance: 23.5,
+                dragging: false,
+                lastX: 0,
+                lastY: 0
+            };
+
+            function initThree() {
+                scene = new THREE.Scene();
+                scene.background = new THREE.Color(0x7dd3fc);
+                scene.fog = new THREE.FogExp2(0x93c5fd, 0.011);
+
+                const rect = canvasStage.getBoundingClientRect();
+                camera = new THREE.PerspectiveCamera(44, rect.width / Math.max(1, rect.height), 0.1, 150);
+                updateCameraTransform();
+
+                renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+                renderer.setSize(rect.width, rect.height);
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                canvasStage.insertBefore(renderer.domElement, canvasStage.firstChild);
+
+                // Warm sunlight & sky hemisphere illumination
+                const hemiLight = new THREE.HemisphereLight(0xf0f9ff, 0x4c1d95, 0.78);
+                scene.add(hemiLight);
+
+                const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.05);
+                dirLight.position.set(14, 24, 12);
+                dirLight.castShadow = true;
+                dirLight.shadow.mapSize.width = 1024;
+                dirLight.shadow.mapSize.height = 1024;
+                dirLight.shadow.camera.near = 2;
+                dirLight.shadow.camera.far = 65;
+                const d = 16;
+                dirLight.shadow.camera.left = -d;
+                dirLight.shadow.camera.right = d;
+                dirLight.shadow.camera.top = d;
+                dirLight.shadow.camera.bottom = -d;
+                scene.add(dirLight);
+
+                levelGroup = new THREE.Group();
+                dynamicGroup = new THREE.Group();
+                scene.add(levelGroup);
+                scene.add(dynamicGroup);
+
+                buildRainbow();
+                buildClouds();
+                buildHelicopterMesh();
+                buildTargetReticle();
+            }
+
+            // Build a colorful translucent 3D Rainbow arching over the floating island
+            function buildRainbow() {
+                const rainbowGroup = new THREE.Group();
+                const colors = [0xff4d6d, 0xff9e00, 0xffea00, 0x2ec4b6, 0x38bdf8, 0x6366f1, 0xc084fc];
+                colors.forEach((hex, idx) => {
+                    const radius = 19.5 - idx * 0.42;
+                    const arcGeo = new THREE.TorusGeometry(radius, 0.22, 8, 48, Math.PI);
+                    const arcMat = new THREE.MeshBasicMaterial({
+                        color: hex,
+                        transparent: true,
+                        opacity: 0.58
+                    });
+                    const arc = new THREE.Mesh(arcGeo, arcMat);
+                    rainbowGroup.add(arc);
+                });
+                rainbowGroup.position.set(0, -1.5, -13.5);
+                rainbowGroup.rotation.y = 0.12;
+                scene.add(rainbowGroup);
+            }
+
+            function updateCameraTransform() {
+                if (!camera) return;
+                const r = camState.distance;
+                const y = Math.sin(camState.elevation) * r;
+                const horiz = Math.cos(camState.elevation) * r;
+                const x = Math.sin(camState.azimuth) * horiz;
+                const z = Math.cos(camState.azimuth) * horiz;
+                camera.position.set(x, y, z);
+                camera.lookAt(0, 0.2, 0);
+            }
+
+            function buildClouds() {
+                const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true });
+                const puffGeo = new THREE.DodecahedronGeometry(1.4, 0);
+                for (let i = 0; i < 8; i++) {
+                    const g = new THREE.Group();
+                    for (let p = 0; p < 3; p++) {
+                        const m = new THREE.Mesh(puffGeo, cloudMat);
+                        m.position.set((p - 1) * 1.25, (p % 2) * 0.38, (Math.random() - 0.5) * 0.6);
+                        m.scale.set(1 + Math.random() * 0.4, 0.65, 0.9);
+                        g.add(m);
+                    }
+                    g.position.set(
+                        (Math.random() - 0.5) * 46,
+                        -5.5 - Math.random() * 5,
+                        (Math.random() - 0.5) * 34
+                    );
+                    g.userData.speed = 0.35 + Math.random() * 0.5;
+                    scene.add(g);
+                    clouds.push(g);
+                }
+            }
+
+            // Build the colorful 3D Helicopter-like Flying Machine
+            function buildHelicopterMesh() {
+                heliGroup = new THREE.Group();
+
+                const bodyMat = new THREE.MeshStandardMaterial({ color: 0xff4d6d, roughness: 0.3, metalness: 0.15 });
+                const accentMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.35, metalness: 0.15 });
+                const stripeMat = new THREE.MeshStandardMaterial({ color: 0x22d3ee, roughness: 0.3, metalness: 0.2 });
+                const glassMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.1, metalness: 0.45 });
+                const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6, metalness: 0.35 });
+                const hopperMat = new THREE.MeshStandardMaterial({ color: 0xa855f7, roughness: 0.55 });
+
+                // Main Cabin Fuselage
+                const fuselage = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.72, 1.45), bodyMat);
+                fuselage.castShadow = true;
+                heliGroup.add(fuselage);
+
+                // Colorful Cyan Racing Stripe along cabin sides
+                const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.99, 0.18, 1.38), stripeMat);
+                stripe.position.set(0, -0.06, 0.02);
+                heliGroup.add(stripe);
+
+                // Rounded Nose / Cockpit Glass
+                const canopy = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.46, 0.62), glassMat);
+                canopy.position.set(0, 0.08, -0.62);
+                heliGroup.add(canopy);
+
+                // Top Yellow Trim Cowling
+                const topTrim = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.18, 1.15), accentMat);
+                topTrim.position.set(0, 0.42, 0.06);
+                heliGroup.add(topTrim);
+
+                // Soil Hopper beneath belly
+                const hopper = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.18, 0.42, 8), hopperMat);
+                hopper.position.set(0, -0.5, 0);
+                heliGroup.add(hopper);
+
+                // Tail Boom & Fin
+                const tailBoom = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 1.35), accentMat);
+                tailBoom.position.set(0, 0.12, 1.25);
+                tailBoom.castShadow = true;
+                heliGroup.add(tailBoom);
+
+                const tailFin = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.55, 0.32), bodyMat);
+                tailFin.position.set(0, 0.34, 1.85);
+                heliGroup.add(tailFin);
+
+                // Tail Rotor
+                tailRotor = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.56, 0.1), darkMat);
+                tailRotor.position.set(0.12, 0.42, 1.88);
+                heliGroup.add(tailRotor);
+
+                // Landing Skids
+                [-0.48, 0.48].forEach(sx => {
+                    const skid = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.08, 1.45), darkMat);
+                    skid.position.set(sx, -0.58, -0.05);
+                    heliGroup.add(skid);
+                });
+
+                // Rotor Mast & Spinning Main Rotor Blades
+                const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.34, 8), darkMat);
+                mast.position.set(0, 0.62, 0);
+                heliGroup.add(mast);
+
+                mainRotor = new THREE.Group();
+                mainRotor.position.set(0, 0.78, 0);
+                const blade1 = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.04, 0.18), darkMat);
+                const blade2 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 2.85), darkMat);
+                mainRotor.add(blade1, blade2);
+                heliGroup.add(mainRotor);
+
+                heliGroup.position.set(0, HELI_ALTITUDE, 0);
+                scene.add(heliGroup);
+            }
+
+            // Build Ground Targeting Reticle & Shadow directly beneath the Helicopter
+            function buildTargetReticle() {
+                const ringGeo = new THREE.RingGeometry(0.55, 0.72, 24);
+                const ringMat = new THREE.MeshBasicMaterial({
+                    color: 0xfbbf24,
+                    side: THREE.DoubleSide,
+                    transparent: true,
+                    opacity: 0.85
+                });
+                targetReticle = new THREE.Mesh(ringGeo, ringMat);
+                targetReticle.rotation.x = -Math.PI / 2;
+                targetReticle.position.y = 0.06;
+                scene.add(targetReticle);
+
+                const shadowGeo = new THREE.CircleGeometry(0.62, 18);
+                const shadowMat = new THREE.MeshBasicMaterial({
+                    color: 0x0f172a,
+                    transparent: true,
+                    opacity: 0.28
+                });
+                heliShadow = new THREE.Mesh(shadowGeo, shadowMat);
+                heliShadow.rotation.x = -Math.PI / 2;
+                heliShadow.position.y = 0.04;
+                scene.add(heliShadow);
+            }
+
+            // =========================================
+            // 5. GAME STATE
+            // =========================================
+            const state = {
+                mode: 'start', // 'start' | 'playing' | 'paused' | 'levelcomplete' | 'failed' | 'victory'
+                levelIndex: 0,
+                score: 0,
+                material: 100,
+                maxMaterial: 100,
+                rows: 7,
+                cols: 10,
+                elapsed: 0,
+                lastTime: 0,
+                trailTimer: 0,
+
+                input: { up: false, down: false, left: false, right: false, drop: false },
+
+                heli: {
+                    x: 0,
+                    z: 0,
+                    vx: 0,
+                    vz: 0,
+                    yaw: 0,
+                    dropCooldown: 0,
+                    crashing: false,
+                    crashTimer: 0
+                },
+
+                emptyTiles: [],
+                movingObstacles: [],
+                gems: [],
+                fallingPellets: [],
+                particles: []
+            };
+
+            // =========================================
+            // 6. COLORFUL 3D MESH BUILDERS & LEVEL BUILDER
+            // =========================================
+            function buildFlowerMesh(x, z, scale = 1) {
+                const g = new THREE.Group();
+                const stem = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.035, 0.045, 0.34, 5),
+                    new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.8 })
+                );
+                stem.position.y = 0.17;
+                g.add(stem);
+
+                const petalHex = FLOWER_COLORS[Math.floor(Math.random() * FLOWER_COLORS.length)];
+                const petalMat = new THREE.MeshStandardMaterial({ color: petalHex, roughness: 0.4 });
+                for (let i = 0; i < 5; i++) {
+                    const a = (i / 5) * Math.PI * 2;
+                    const petal = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 5), petalMat);
+                    petal.scale.set(1, 0.55, 1);
+                    petal.position.set(Math.cos(a) * 0.13, 0.35, Math.sin(a) * 0.13);
+                    g.add(petal);
+                }
+
+                const center = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.09, 6, 5),
+                    new THREE.MeshBasicMaterial({ color: 0xfef08a })
+                );
+                center.position.y = 0.37;
+                g.add(center);
+
+                g.position.set(x, 0.02, z);
+                g.scale.setScalar(scale);
+                return g;
+            }
+
+            // Build a sharp 3D Moving Spike / Thorn Cluster Obstacle
+            function buildThornHazardMesh(paletteIdx = 0) {
+                const pal = THORN_PALETTES[paletteIdx % THORN_PALETTES.length];
+                const g = new THREE.Group();
+
+                const coreMat = new THREE.MeshStandardMaterial({ color: pal.core, roughness: 0.4, metalness: 0.3, flatShading: true });
+                const spikeMat = new THREE.MeshStandardMaterial({ color: pal.spike, roughness: 0.25, metalness: 0.35, flatShading: true });
+                const tipMat = new THREE.MeshStandardMaterial({ color: pal.tip, roughness: 0.2, metalness: 0.4 });
+
+                const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.56, 0), coreMat);
+                core.castShadow = true;
+                g.add(core);
+
+                const thornDirs = [
+                    [0, 1, 0], [0, -1, 0],
+                    [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1],
+                    [0.7, 0.7, 0], [-0.7, 0.7, 0], [0, 0.7, 0.7], [0, 0.7, -0.7],
+                    [0.7, -0.5, 0.7], [-0.7, -0.5, -0.7], [0.7, -0.5, -0.7], [-0.7, -0.5, 0.7]
+                ];
+
+                const coneGeo = new THREE.ConeGeometry(0.18, 0.78, 5);
+                const upVec = new THREE.Vector3(0, 1, 0);
+
+                thornDirs.forEach((d, i) => {
+                    const dir = new THREE.Vector3(d[0], d[1], d[2]).normalize();
+                    const spike = new THREE.Mesh(coneGeo, i % 3 === 0 ? tipMat : spikeMat);
+                    spike.position.copy(dir).multiplyScalar(0.66);
+                    spike.quaternion.setFromUnitVectors(upVec, dir);
+                    spike.castShadow = true;
+                    g.add(spike);
+                });
+
+                const ring = new THREE.Mesh(
+                    new THREE.TorusGeometry(0.95, 0.06, 8, 24),
+                    new THREE.MeshBasicMaterial({ color: pal.ring, transparent: true, opacity: 0.85 })
+                );
+                ring.rotation.x = Math.PI / 2;
+                g.add(ring);
+
+                return g;
+            }
+
+            // Build a sparkling collectible Bonus Gem
+            function buildGemMesh(colorHex) {
+                const g = new THREE.Group();
+                const gemMat = new THREE.MeshStandardMaterial({
+                    color: colorHex,
+                    emissive: colorHex,
+                    emissiveIntensity: 0.35,
+                    roughness: 0.15,
+                    metalness: 0.3,
+                    flatShading: true
+                });
+                const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.46, 0), gemMat);
+                gem.scale.set(0.85, 1.25, 0.85);
+                gem.castShadow = true;
+                g.add(gem);
+
+                const halo = new THREE.Mesh(
+                    new THREE.RingGeometry(0.55, 0.68, 18),
+                    new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.6 })
+                );
+                halo.rotation.x = -Math.PI / 2;
+                halo.position.y = -0.55;
+                g.add(halo);
+
+                return g;
+            }
+
+            function clearGroup(group) {
+                while (group.children.length > 0) {
+                    group.remove(group.children[0]);
+                }
+            }
+
+            function gridToWorld(r, c) {
+                return {
+                    x: (c - (state.cols - 1) / 2) * TILE_SIZE,
+                    z: (r - (state.rows - 1) / 2) * TILE_SIZE
+                };
+            }
+
+            function buildLevel(idx) {
+                const def = LEVELS[idx];
+                state.levelIndex = idx;
+                state.rows = def.grid.length;
+                state.cols = def.grid[0].length;
+
+                clearGroup(levelGroup);
+                clearGroup(dynamicGroup);
+
+                state.emptyTiles = [];
+                state.movingObstacles = [];
+                state.gems = [];
+                state.fallingPellets = [];
+                state.particles = [];
+
+                const grassMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.78 });
+                const grassAltMat = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.78 });
+                const dirtMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.88 });
+                const underRockMat = new THREE.MeshStandardMaterial({ color: 0x6d28d9, roughness: 0.85 });
+                const pitFloorMat = new THREE.MeshStandardMaterial({ color: 0x1e1b4b, roughness: 0.92 });
+                const fillSoilMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.8 });
+
+                // Floating Island Sub-Slab (Warm Terracotta & Amethyst Crystal Keel)
+                const underSlab = new THREE.Mesh(
+                    new THREE.BoxGeometry(state.cols * TILE_SIZE - 0.2, 1.35, state.rows * TILE_SIZE - 0.2),
+                    dirtMat
+                );
+                underSlab.position.set(0, -1.12, 0);
+                underSlab.receiveShadow = true;
+                levelGroup.add(underSlab);
+
+                const rockyKeel = new THREE.Mesh(
+                    new THREE.BoxGeometry(state.cols * TILE_SIZE - 1.8, 1.1, state.rows * TILE_SIZE - 1.8),
+                    underRockMat
+                );
+                rockyKeel.position.set(0, -2.2, 0);
+                levelGroup.add(rockyKeel);
+
+                const healthyGeo = new THREE.BoxGeometry(TILE_SIZE - 0.04, 0.55, TILE_SIZE - 0.04);
+                const pitBedGeo = new THREE.BoxGeometry(TILE_SIZE - 0.08, 0.14, TILE_SIZE - 0.08);
+                const fillBoxGeo = new THREE.BoxGeometry(TILE_SIZE - 0.12, 0.52, TILE_SIZE - 0.12);
+
+                let spawnX = 0;
+                let spawnZ = 0;
+                const gemColors = [0x22d3ee, 0xf472b6, 0xfacc15, 0xa855f7];
+                let thornCounter = 0;
+
+                for (let r = 0; r < state.rows; r++) {
+                    for (let c = 0; c < state.cols; c++) {
+                        const ch = def.grid[r][c];
+                        const { x, z } = gridToWorld(r, c);
+
+                        if (ch === 'E') {
+                            const pitBed = new THREE.Mesh(pitBedGeo, pitFloorMat);
+                            pitBed.position.set(x, -0.36, z);
+                            pitBed.receiveShadow = true;
+                            levelGroup.add(pitBed);
+
+                            const borderGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(TILE_SIZE - 0.06, 0.1, TILE_SIZE - 0.06));
+                            const borderMat = new THREE.LineBasicMaterial({ color: 0xfbbf24 });
+                            const borderMesh = new THREE.LineSegments(borderGeo, borderMat);
+                            borderMesh.position.set(x, -0.02, z);
+                            levelGroup.add(borderMesh);
+
+                            const fillMesh = new THREE.Mesh(fillBoxGeo, fillSoilMat.clone());
+                            fillMesh.position.set(x, -0.28, z);
+                            fillMesh.scale.set(1, 0.01, 1);
+                            fillMesh.visible = false;
+                            fillMesh.receiveShadow = true;
+                            levelGroup.add(fillMesh);
+
+                            state.emptyTiles.push({
+                                r, c, x, z,
+                                fill: 0,
+                                maxFill: FILL_PER_TILE,
+                                restored: false,
+                                fillMesh,
+                                borderMesh
+                            });
+                        } else {
+                            const tileMesh = new THREE.Mesh(healthyGeo, (r + c) % 2 === 0 ? grassMat : grassAltMat);
+                            tileMesh.position.set(x, -0.26, z);
+                            tileMesh.receiveShadow = true;
+                            levelGroup.add(tileMesh);
+
+                            if (ch === 'P') {
+                                spawnX = x;
+                                spawnZ = z;
+                            } else if (ch === 'O') {
+                                const thornMesh = buildThornHazardMesh(thornCounter++);
+                                const orbitRadius = 1.25;
+                                const startAngle = thornCounter * 1.4;
+                                thornMesh.position.set(
+                                    x + Math.cos(startAngle) * orbitRadius,
+                                    HELI_ALTITUDE,
+                                    z + Math.sin(startAngle) * orbitRadius
+                                );
+                                levelGroup.add(thornMesh);
+                                state.movingObstacles.push({
+                                    mesh: thornMesh,
+                                    axis: 'orbit',
+                                    centerX: x,
+                                    centerZ: z,
+                                    orbitRadius,
+                                    angle: startAngle,
+                                    speed: (thornCounter % 2 === 0 ? 1 : -1) * (1.7 + idx * 0.18),
+                                    radius: 0.78,
+                                    bobPhase: thornCounter * 0.9
+                                });
+                            } else if (ch === 'G') {
+                                const gColor = gemColors[(r + c) % gemColors.length];
+                                const gemMesh = buildGemMesh(gColor);
+                                gemMesh.position.set(x, HELI_ALTITUDE, z);
+                                levelGroup.add(gemMesh);
+                                state.gems.push({
+                                    mesh: gemMesh,
+                                    x,
+                                    z,
+                                    baseY: HELI_ALTITUDE,
+                                    phase: (r + c) * 0.7,
+                                    collected: false,
+                                    color: gColor
+                                });
+                            } else if ((r + c * 3) % 4 === 0) {
+                                const fx = x + (Math.random() - 0.5) * 1.1;
+                                const fz = z + (Math.random() - 0.5) * 1.1;
+                                levelGroup.add(buildFlowerMesh(fx, fz, 0.85 + Math.random() * 0.35));
+                            }
+                        }
+                    }
+                }
+
+                // Patrolling Moving Spike / Thorn Clusters
+                def.movingHazards.forEach(mh => {
+                    const thornMesh = buildThornHazardMesh(thornCounter++);
+                    const startPos = mh.axis === 'x'
+                        ? gridToWorld(mh.row, (mh.minCol + mh.maxCol) / 2)
+                        : gridToWorld((mh.minRow + mh.maxRow) / 2, mh.col);
+
+                    thornMesh.position.set(startPos.x, HELI_ALTITUDE, startPos.z);
+                    levelGroup.add(thornMesh);
+
+                    const minWorld = mh.axis === 'x' ? gridToWorld(mh.row, mh.minCol).x : gridToWorld(mh.minRow, mh.col).z;
+                    const maxWorld = mh.axis === 'x' ? gridToWorld(mh.row, mh.maxCol).x : gridToWorld(mh.maxRow, mh.col).z;
+
+                    state.movingObstacles.push({
+                        mesh: thornMesh,
+                        axis: mh.axis,
+                        min: minWorld,
+                        max: maxWorld,
+                        speed: mh.speed,
+                        radius: 0.8,
+                        bobPhase: thornCounter * 1.2
+                    });
+                });
+
+                const requiredFill = state.emptyTiles.length * FILL_PER_TILE;
+                state.maxMaterial = Math.ceil(requiredFill * def.materialMargin);
+                state.material = state.maxMaterial;
+
+                state.heli.x = spawnX;
+                state.heli.z = spawnZ;
+                state.heli.vx = 0;
+                state.heli.vz = 0;
+                state.heli.yaw = 0;
+                state.heli.dropCooldown = 0;
+                state.heli.crashing = false;
+                state.heli.crashTimer = 0;
+
+                heliGroup.position.set(spawnX, HELI_ALTITUDE, spawnZ);
+                heliGroup.rotation.set(0, 0, 0);
+                heliGroup.visible = true;
+
+                updateHUD();
+            }
+
+            // =========================================
+            // 7. PARTICLES & VISUAL EFFECTS
+            // =========================================
+            const particleGeo = new THREE.BoxGeometry(0.18, 0.18, 0.18);
+
+            function spawnBurst(x, y, z, colorHex, count = 12, speed = 4.2) {
+                const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+                for (let i = 0; i < count; i++) {
+                    const m = new THREE.Mesh(particleGeo, mat);
+                    m.position.set(x, y, z);
+                    dynamicGroup.add(m);
+                    state.particles.push({
+                        mesh: m,
+                        vx: (Math.random() - 0.5) * speed * 2,
+                        vy: Math.random() * speed + 1.2,
+                        vz: (Math.random() - 0.5) * speed * 2,
+                        life: 0.45 + Math.random() * 0.35,
+                        maxLife: 0.8
+                    });
+                }
+            }
+
+            function triggerCrash() {
+                if (state.heli.crashing) return;
+                state.heli.crashing = true;
+                state.heli.crashTimer = 0.95;
+                SoundFX.crash();
+                spawnBurst(state.heli.x, HELI_ALTITUDE, state.heli.z, 0xef4444, 18, 5.5);
+                spawnBurst(state.heli.x, HELI_ALTITUDE, state.heli.z, 0xfbbf24, 14, 4.5);
+            }
+
+            // =========================================
+            // 8. HUD & OVERLAY MANAGEMENT
+            // =========================================
+            function getLandCompletionPct() {
+                if (state.emptyTiles.length === 0) return 0;
+                let filled = 0;
+                let total = 0;
+                let allDone = true;
+                for (const t of state.emptyTiles) {
+                    filled += Math.min(t.fill, t.maxFill);
+                    total += t.maxFill;
+                    if (!t.restored) allDone = false;
+                }
+                if (allDone) return 100;
+                return Math.min(99, Math.floor((filled / Math.max(1, total)) * 100));
+            }
+
+            function updateHUD() {
+                const pct = getLandCompletionPct();
+                const matPct = Math.max(0, Math.round((state.material / Math.max(1, state.maxMaterial)) * 100));
+                const tilesRemaining = state.emptyTiles.filter(t => !t.restored).length;
+
+                hudScore.textContent = state.score.toLocaleString();
+                hudLevel.textContent = `${state.levelIndex + 1} / ${LEVELS.length}`;
+                hudTilesLeft.textContent = tilesRemaining;
+
+                landBar.style.width = `${pct}%`;
+                landPct.textContent = `${pct}%`;
+
+                materialBar.style.width = `${matPct}%`;
+                materialPct.textContent = `${matPct}%`;
+
+                if (matPct <= 22) {
+                    materialBar.classList.add('low');
+                    materialPct.classList.add('low');
+                } else {
+                    materialBar.classList.remove('low');
+                    materialPct.classList.remove('low');
+                }
+            }
+
+            function showOverlay(mode, reasonText = '') {
+                state.mode = mode;
+                overlay.classList.add('active');
+                overlayChips.style.display = 'none';
+                overlaySummary.style.display = 'none';
+
+                const pct = getLandCompletionPct();
+                const matPct = Math.max(0, Math.round((state.material / Math.max(1, state.maxMaterial)) * 100));
+
+                if (mode === 'start') {
+                    overlayBadge.textContent = '3D FLOATING ISLAND RESTORATION';
+                    overlayTitle.textContent = 'LAND FILL CHALLENGE';
+                    overlayDesc.textContent = 'Pilot your colorful 3D rescue chopper over the floating island! Drop soil into every glowing empty pit, collect sparkling bonus gems, and dodge the moving spikes and thorns!';
+                    overlayChips.style.display = 'flex';
+                    overlayActionText.textContent = 'START CHALLENGE';
+                } else if (mode === 'paused') {
+                    overlayBadge.textContent = `LEVEL ${state.levelIndex + 1}: ${LEVELS[state.levelIndex].name.toUpperCase()}`;
+                    overlayTitle.textContent = 'GAME PAUSED';
+                    overlayDesc.textContent = 'Hovering safely above the island. Click Resume or press P to continue filling the land.';
+                    overlayActionText.textContent = 'RESUME';
+                } else if (mode === 'levelcomplete') {
+                    overlayBadge.textContent = `LEVEL ${state.levelIndex + 1} CLEARED!`;
+                    overlayTitle.textContent = 'LAND RESTORED!';
+                    overlayDesc.textContent = `Every empty pit on ${LEVELS[state.levelIndex].name} is now lush green land! Ready for the next floating island?`;
+                    overlaySummary.style.display = 'flex';
+                    sumScore.textContent = state.score.toLocaleString();
+                    sumLand.textContent = '100%';
+                    sumMat.textContent = `${matPct}%`;
+                    overlayActionText.textContent = `NEXT LEVEL (${state.levelIndex + 2} / ${LEVELS.length})`;
+                } else if (mode === 'failed') {
+                    overlayBadge.textContent = `LEVEL ${state.levelIndex + 1} RESTART REQUIRED`;
+                    overlayTitle.textContent = reasonText === 'material' ? 'OUT OF MATERIAL!' : 'HIT A MOVING THORN!';
+                    overlayDesc.textContent = reasonText === 'material'
+                        ? 'Your soil hopper ran dry before all empty land was filled! Aim over glowing pits or grab bonus gems for extra material.'
+                        : 'You collided with a moving spike or thorn hazard! Watch their patrol paths and weave safely around them.';
+                    overlaySummary.style.display = 'flex';
+                    sumScore.textContent = state.score.toLocaleString();
+                    sumLand.textContent = `${pct}%`;
+                    sumMat.textContent = `${matPct}%`;
+                    overlayActionText.textContent = 'RETRY LEVEL';
+                } else if (mode === 'victory') {
+                    overlayBadge.textContent = 'ALL 5 FLOATING ISLANDS RESTORED';
+                    overlayTitle.textContent = 'GRAND VICTORY!';
+                    overlayDesc.textContent = 'Incredible piloting! You mastered every floating island, dodged all moving thorns, and restored every damaged section.';
+                    overlaySummary.style.display = 'flex';
+                    sumScore.textContent = state.score.toLocaleString();
+                    sumLand.textContent = '100%';
+                    sumMat.textContent = `${matPct}%`;
+                    overlayActionText.textContent = 'PLAY AGAIN';
+                }
+            }
+
+            function hideOverlay() {
+                overlay.classList.remove('active');
+            }
+
+            function startLevel(idx, resetScore = false) {
+                SoundFX.init();
+                SoundFX.resume();
+                if (resetScore) state.score = 0;
+                buildLevel(idx);
+                state.mode = 'playing';
+                pauseText.textContent = 'Pause';
+                hideOverlay();
+            }
+
+            function togglePause() {
+                if (state.mode === 'playing') {
+                    showOverlay('paused');
+                    pauseText.textContent = 'Resume';
+                } else if (state.mode === 'paused') {
+                    state.mode = 'playing';
+                    pauseText.textContent = 'Pause';
+                    hideOverlay();
+                }
+            }
+
+            // =========================================
+            // 9. CORE GAMEPLAY UPDATE LOOP
+            // =========================================
+            const pelletGeo = new THREE.BoxGeometry(0.32, 0.32, 0.32);
+            const pelletMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.7 });
+
+            function update(dt) {
+                state.elapsed += dt;
+
+                // Spin helicopter rotors continuously
+                if (mainRotor) mainRotor.rotation.y += dt * (state.mode === 'playing' ? 24 : 11);
+                if (tailRotor) tailRotor.rotation.x += dt * 32;
+
+                // Gently drift sky clouds
+                clouds.forEach(c => {
+                    c.position.x += c.userData.speed * dt;
+                    if (c.position.x > 26) c.position.x = -26;
+                });
+
+                // Update particles even during crash
+                for (let i = state.particles.length - 1; i >= 0; i--) {
+                    const pt = state.particles[i];
+                    pt.vy -= 12 * dt;
+                    pt.mesh.position.x += pt.vx * dt;
+                    pt.mesh.position.y += pt.vy * dt;
+                    pt.mesh.position.z += pt.vz * dt;
+                    pt.life -= dt;
+                    const s = Math.max(0.01, pt.life / pt.maxLife);
+                    pt.mesh.scale.setScalar(s);
+                    if (pt.life <= 0) {
+                        dynamicGroup.remove(pt.mesh);
+                        state.particles.splice(i, 1);
+                    }
+                }
+
+                if (state.mode !== 'playing') return;
+
+                const h = state.heli;
+
+                // Handle Helicopter Crash Animation before Level Restart Prompt
+                if (h.crashing) {
+                    h.crashTimer -= dt;
+                    heliGroup.rotation.x += dt * 6;
+                    heliGroup.rotation.z += dt * 8;
+                    heliGroup.position.y = Math.max(0.3, heliGroup.position.y - dt * 4.5);
+                    if (h.crashTimer <= 0) {
+                        showOverlay('failed', 'crash');
+                    }
+                    return;
+                }
+
+                // Camera-relative horizontal flight controls
+                let moveForward = 0;
+                let moveRight = 0;
+                if (state.input.up) moveForward += 1;
+                if (state.input.down) moveForward -= 1;
+                if (state.input.right) moveRight += 1;
+                if (state.input.left) moveRight -= 1;
+
+                const sinA = Math.sin(camState.azimuth);
+                const cosA = Math.cos(camState.azimuth);
+                const dirX = -sinA * moveForward + cosA * moveRight;
+                const dirZ = -cosA * moveForward - sinA * moveRight;
+                const len = Math.hypot(dirX, dirZ);
+
+                const accel = 26;
+                const maxSpeed = 7.4;
+
+                if (len > 0.01) {
+                    h.vx += (dirX / len) * accel * dt;
+                    h.vz += (dirZ / len) * accel * dt;
+                } else {
+                    const drag = Math.pow(0.008, dt);
+                    h.vx *= drag;
+                    h.vz *= drag;
+                }
+
+                const spd = Math.hypot(h.vx, h.vz);
+                if (spd > maxSpeed) {
+                    h.vx = (h.vx / spd) * maxSpeed;
+                    h.vz = (h.vz / spd) * maxSpeed;
+                }
+
+                h.x += h.vx * dt;
+                h.z += h.vz * dt;
+
+                // Keep helicopter within the floating island bounds
+                const boundX = (state.cols * TILE_SIZE) / 2 - 0.8;
+                const boundZ = (state.rows * TILE_SIZE) / 2 - 0.8;
+                h.x = Math.max(-boundX, Math.min(boundX, h.x));
+                h.z = Math.max(-boundZ, Math.min(boundZ, h.z));
+
+                // Smooth yaw rotation toward velocity vector
+                if (spd > 0.4) {
+                    const targetYaw = Math.atan2(-h.vx, -h.vz);
+                    let diff = targetYaw - h.yaw;
+                    while (diff > Math.PI) diff -= Math.PI * 2;
+                    while (diff < -Math.PI) diff += Math.PI * 2;
+                    h.yaw += diff * Math.min(1, dt * 10);
+                }
+
+                // Update Helicopter 3D Mesh position, hover bob, and flight tilt
+                const bobY = Math.sin(state.elapsed * 5.2) * 0.08;
+                heliGroup.position.set(h.x, HELI_ALTITUDE + bobY, h.z);
+                heliGroup.rotation.order = 'YXZ';
+                heliGroup.rotation.y = h.yaw;
+                heliGroup.rotation.x = -Math.min(0.22, (spd / maxSpeed) * 0.18);
+                heliGroup.rotation.z = 0;
+
+                // Colorful sparkling trail behind helicopter while flying
+                state.trailTimer -= dt;
+                if (spd > 1.8 && state.trailTimer <= 0) {
+                    state.trailTimer = 0.07;
+                    const trailColor = FLOWER_COLORS[Math.floor(Math.random() * FLOWER_COLORS.length)];
+                    spawnBurst(h.x, HELI_ALTITUDE - 0.1, h.z, trailColor, 1, 0.8);
+                }
+
+                // Update Collectible Colorful Bonus Gems
+                for (const g of state.gems) {
+                    if (g.collected) continue;
+                    g.mesh.rotation.y += dt * 2.8;
+                    g.mesh.position.y = g.baseY + Math.sin(state.elapsed * 3.6 + g.phase) * 0.22;
+
+                    const distGem = Math.hypot(h.x - g.x, h.z - g.z);
+                    if (distGem < 1.15) {
+                        g.collected = true;
+                        g.mesh.visible = false;
+                        state.score += 100;
+                        state.material = Math.min(state.maxMaterial, state.material + 8);
+                        SoundFX.gemPickup();
+                        spawnBurst(g.x, g.baseY, g.z, g.color, 14, 4.8);
+                        spawnBurst(g.x, g.baseY, g.z, 0xfef08a, 8, 3.6);
+                        updateHUD();
+                    }
+                }
+
+                // Update Ground Target Reticle directly beneath helicopter
+                targetReticle.position.set(h.x, 0.06, h.z);
+                heliShadow.position.set(h.x, 0.04, h.z);
+                const overUnfilled = state.emptyTiles.some(
+                    t => !t.restored && Math.abs(h.x - t.x) < TILE_SIZE * 0.52 && Math.abs(h.z - t.z) < TILE_SIZE * 0.52
+                );
+                targetReticle.material.color.setHex(overUnfilled ? 0x34d399 : 0xfbbf24);
+                const reticleScale = overUnfilled ? 1.06 + Math.sin(state.elapsed * 10) * 0.08 : 0.92;
+                targetReticle.scale.setScalar(reticleScale);
+
+                // Drop Filling Material when active
+                h.dropCooldown = Math.max(0, h.dropCooldown - dt);
+                if (state.input.drop && h.dropCooldown <= 0 && state.material > 0) {
+                    h.dropCooldown = 0.085;
+                    state.material--;
+                    const pellet = new THREE.Mesh(pelletGeo, pelletMat);
+                    pellet.position.set(
+                        h.x + (Math.random() - 0.5) * 0.28,
+                        HELI_ALTITUDE - 0.55,
+                        h.z + (Math.random() - 0.5) * 0.28
+                    );
+                    dynamicGroup.add(pellet);
+                    state.fallingPellets.push({ mesh: pellet, vy: -3.2 });
+                    SoundFX.dropPellet();
+                    updateHUD();
+                }
+
+                // Update Moving Spike & Thorn Obstacles
+                for (const mo of state.movingObstacles) {
+                    mo.mesh.rotation.y += dt * 3.6;
+                    mo.mesh.rotation.x = Math.sin(state.elapsed * 3.2 + mo.bobPhase) * 0.18;
+                    mo.mesh.position.y = HELI_ALTITUDE + Math.sin(state.elapsed * 4.2 + mo.bobPhase) * 0.2;
+
+                    if (mo.axis === 'x') {
+                        mo.mesh.position.x += mo.speed * dt;
+                        if (mo.mesh.position.x > mo.max) { mo.mesh.position.x = mo.max; mo.speed *= -1; }
+                        if (mo.mesh.position.x < mo.min) { mo.mesh.position.x = mo.min; mo.speed *= -1; }
+                    } else if (mo.axis === 'z') {
+                        mo.mesh.position.z += mo.speed * dt;
+                        if (mo.mesh.position.z > mo.max) { mo.mesh.position.z = mo.max; mo.speed *= -1; }
+                        if (mo.mesh.position.z < mo.min) { mo.mesh.position.z = mo.min; mo.speed *= -1; }
+                    } else if (mo.axis === 'orbit') {
+                        mo.angle += mo.speed * dt;
+                        mo.mesh.position.x = mo.centerX + Math.cos(mo.angle) * mo.orbitRadius;
+                        mo.mesh.position.z = mo.centerZ + Math.sin(mo.angle) * mo.orbitRadius;
+                    }
+
+                    // Collision with Helicopter
+                    const dist = Math.hypot(h.x - mo.mesh.position.x, h.z - mo.mesh.position.z);
+                    if (dist < mo.radius + 0.56) {
+                        triggerCrash();
+                        return;
+                    }
+                }
+
+                // Update Falling Soil Pellets & Fill Empty Land Tiles
+                for (let i = state.fallingPellets.length - 1; i >= 0; i--) {
+                    const p = state.fallingPellets[i];
+                    p.vy -= 18 * dt;
+                    p.mesh.position.y += p.vy * dt;
+                    p.mesh.rotation.x += dt * 6;
+                    p.mesh.rotation.z += dt * 5;
+
+                    if (p.mesh.position.y <= 0.0) {
+                        const px = p.mesh.position.x;
+                        const pz = p.mesh.position.z;
+                        let hitPit = false;
+
+                        for (const tile of state.emptyTiles) {
+                            if (
+                                !tile.restored &&
+                                Math.abs(px - tile.x) <= TILE_SIZE * 0.54 &&
+                                Math.abs(pz - tile.z) <= TILE_SIZE * 0.54
+                            ) {
+                                hitPit = true;
+                                tile.fill = Math.min(tile.maxFill, tile.fill + 1);
+                                const ratio = tile.fill / tile.maxFill;
+                                tile.fillMesh.visible = true;
+                                tile.fillMesh.scale.y = Math.max(0.05, ratio);
+                                tile.fillMesh.position.y = -0.52 + (ratio * 0.52) / 2;
+
+                                state.score += 15;
+
+                                if (tile.fill >= tile.maxFill) {
+                                    tile.restored = true;
+                                    tile.fillMesh.material.color.setHex(0x22c55e);
+                                    tile.fillMesh.scale.y = 1.06;
+                                    tile.fillMesh.position.y = -0.26;
+                                    tile.borderMesh.visible = false;
+                                    levelGroup.add(buildFlowerMesh(tile.x - 0.35, tile.z - 0.25, 1.0));
+                                    levelGroup.add(buildFlowerMesh(tile.x + 0.38, tile.z + 0.3, 0.85));
+                                    state.score += 150;
+                                    SoundFX.tileFilled();
+                                    spawnBurst(tile.x, 0.35, tile.z, 0x34d399, 6, 4.4);
+                                    spawnBurst(tile.x, 0.35, tile.z, 0xff4d6d, 5, 4.6);
+                                    spawnBurst(tile.x, 0.35, tile.z, 0xfbbf24, 5, 4.6);
+                                    spawnBurst(tile.x, 0.35, tile.z, 0x38bdf8, 5, 4.6);
+                                } else {
+                                    spawnBurst(px, 0.05, pz, 0xd97706, 3, 2.2);
+                                }
+                                updateHUD();
+                                break;
+                            }
+                        }
+
+                        if (!hitPit) {
+                            spawnBurst(px, 0.05, pz, 0x92400e, 2, 1.8);
+                        }
+
+                        dynamicGroup.remove(p.mesh);
+                        state.fallingPellets.splice(i, 1);
+                    }
+                }
+
+                // Win Condition: All empty land filled!
+                if (state.emptyTiles.length > 0 && state.emptyTiles.every(t => t.restored)) {
+                    const materialBonus = state.material * 10;
+                    state.score += 300 + materialBonus;
+                    updateHUD();
+                    SoundFX.levelWin();
+                    if (state.levelIndex + 1 >= LEVELS.length) {
+                        showOverlay('victory');
+                    } else {
+                        showOverlay('levelcomplete');
+                    }
+                    return;
+                }
+
+                // Lose Condition: Out of Material with no pellets left in flight
+                if (state.material <= 0 && state.fallingPellets.length === 0) {
+                    SoundFX.outOfMaterial();
+                    showOverlay('failed', 'material');
+                }
+            }
+
+            // =========================================
+            // 10. RESIZE & CAMERA MOUSE ORBIT HANDLERS
+            // =========================================
+            function onResize() {
+                if (!renderer || !camera) return;
+                const rect = canvasStage.getBoundingClientRect();
+                camera.aspect = rect.width / Math.max(1, rect.height);
+                camera.updateProjectionMatrix();
+                renderer.setSize(rect.width, rect.height);
+            }
+
+            canvasStage.addEventListener('mousedown', (e) => {
+                if (e.target.closest('.overlay')) return;
+                camState.dragging = true;
+                camState.lastX = e.clientX;
+                camState.lastY = e.clientY;
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!camState.dragging) return;
+                const dx = e.clientX - camState.lastX;
+                const dy = e.clientY - camState.lastY;
+                camState.lastX = e.clientX;
+                camState.lastY = e.clientY;
+
+                camState.azimuth -= dx * 0.007;
+                camState.elevation = Math.max(0.42, Math.min(1.38, camState.elevation + dy * 0.006));
+                updateCameraTransform();
+            });
+
+            window.addEventListener('mouseup', () => {
+                camState.dragging = false;
+            });
+
+            // =========================================
+            // 11. KEYBOARD & MOBILE TOUCH CONTROLS
+            // =========================================
+            window.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+                    e.preventDefault();
+                    state.input.up = true;
+                    btnUp.classList.add('pressed');
+                }
+                if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+                    e.preventDefault();
+                    state.input.down = true;
+                    btnDown.classList.add('pressed');
+                }
+                if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+                    e.preventDefault();
+                    state.input.left = true;
+                    btnLeft.classList.add('pressed');
+                }
+                if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+                    e.preventDefault();
+                    state.input.right = true;
+                    btnRight.classList.add('pressed');
+                }
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    if (state.mode === 'playing') {
+                        SoundFX.init();
+                        SoundFX.resume();
+                        state.input.drop = true;
+                        btnDrop.classList.add('pressed');
+                    } else if (state.mode === 'start' || state.mode === 'victory') {
+                        startLevel(0, true);
+                    } else if (state.mode === 'failed') {
+                        startLevel(state.levelIndex, false);
+                    } else if (state.mode === 'levelcomplete') {
+                        startLevel(state.levelIndex + 1, false);
+                    }
+                }
+                if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
+                    if (state.mode === 'playing' || state.mode === 'paused') {
+                        togglePause();
+                    }
+                }
+                if (e.key === 'r' || e.key === 'R') {
+                    if (state.mode === 'playing' || state.mode === 'paused' || state.mode === 'failed') {
+                        startLevel(state.levelIndex, false);
+                    }
+                }
+            });
+
+            window.addEventListener('keyup', (e) => {
+                if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+                    state.input.up = false;
+                    btnUp.classList.remove('pressed');
+                }
+                if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+                    state.input.down = false;
+                    btnDown.classList.remove('pressed');
+                }
+                if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+                    state.input.left = false;
+                    btnLeft.classList.remove('pressed');
+                }
+                if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+                    state.input.right = false;
+                    btnRight.classList.remove('pressed');
+                }
+                if (e.code === 'Space') {
+                    state.input.drop = false;
+                    btnDrop.classList.remove('pressed');
+                }
+            });
+
+            function bindHoldBtn(el, prop) {
+                const press = (e) => {
+                    e.preventDefault();
+                    SoundFX.init();
+                    SoundFX.resume();
+                    state.input[prop] = true;
+                    el.classList.add('pressed');
+                };
+                const release = (e) => {
+                    if (e) e.preventDefault();
+                    state.input[prop] = false;
+                    el.classList.remove('pressed');
+                };
+                el.addEventListener('pointerdown', press);
+                el.addEventListener('pointerup', release);
+                el.addEventListener('pointerleave', release);
+                el.addEventListener('pointercancel', release);
+            }
+
+            bindHoldBtn(btnUp, 'up');
+            bindHoldBtn(btnDown, 'down');
+            bindHoldBtn(btnLeft, 'left');
+            bindHoldBtn(btnRight, 'right');
+            bindHoldBtn(btnDrop, 'drop');
+
+            overlayActionBtn.addEventListener('click', () => {
+                if (state.mode === 'start' || state.mode === 'victory') {
+                    startLevel(0, true);
+                } else if (state.mode === 'paused') {
+                    togglePause();
+                } else if (state.mode === 'levelcomplete') {
+                    startLevel(state.levelIndex + 1, false);
+                } else if (state.mode === 'failed') {
+                    startLevel(state.levelIndex, false);
+                }
+            });
+
+            btnPause.addEventListener('click', () => {
+                if (state.mode === 'playing' || state.mode === 'paused') {
+                    togglePause();
+                }
+            });
+
+            btnRestart.addEventListener('click', () => {
+                startLevel(state.levelIndex, false);
+            });
+
+            btnResetCam.addEventListener('click', () => {
+                camState.azimuth = camState.defaultAzimuth;
+                camState.elevation = camState.defaultElevation;
+                camState.distance = camState.defaultDistance;
+                updateCameraTransform();
+            });
+
+            btnSound.addEventListener('click', () => {
+                SoundFX.init();
+                SoundFX.enabled = !SoundFX.enabled;
+                soundText.textContent = SoundFX.enabled ? 'ON' : 'OFF';
+            });
+
+            window.addEventListener('resize', onResize);
+
+            // =========================================
+            // 12. MAIN ANIMATION LOOP
+            // =========================================
+            function animate(timestamp) {
+                requestAnimationFrame(animate);
+                if (!state.lastTime) state.lastTime = timestamp;
+                const dt = Math.min((timestamp - state.lastTime) / 1000, 0.05);
+                state.lastTime = timestamp;
+
+                update(dt);
+                renderer.render(scene, camera);
+            }
+
+            window.onload = function () {
+                initThree();
+                buildLevel(0);
+                onResize();
+                showOverlay('start');
+                requestAnimationFrame(animate);
+            };
+        })();
+    </script>
+</body>
+</html>
